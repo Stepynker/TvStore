@@ -3,9 +3,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 import sqlite3
-
+import uvicorn
 from .database import get_db_connection, hash_password, verify_password, init_db
 
+# Инициализация БД при запуске
 init_db()
 
 app = FastAPI(title="ЭкранПро API", description="API для магазина телевизоров")
@@ -127,4 +128,5 @@ def get_user_comparisons(user_id: int):
     return [dict(row) for row in rows]
 
 
-app.mount("/", StaticFiles(directory=".", html=True), name="static")
+# Монтирование статики — ВАЖНО: монтируем в /static, а не в /
+app.mount("/static", StaticFiles(directory=".", html=True), name="static")
