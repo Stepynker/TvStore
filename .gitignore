@@ -1,0 +1,9 @@
+.vs/
+__pycache__/
+*.sqlite
+*.db
+.env
+ProjectSettings.json
+slnx.sqlite
+VSWorkspaceState.json
+*.pyc
