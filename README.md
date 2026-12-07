@@ -45,7 +45,7 @@ Visual Studio Code (IDE)
 Docker (контейнеризация)
 Dockhost (хостинг с автоматическим HTTPS)
 DB Browser for SQLite (управление БД)
-
+ 
 Внешние API
 ЦБ РФ (курсы валют)
 
