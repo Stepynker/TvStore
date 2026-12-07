@@ -1,6 +1,8 @@
 ﻿from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+import os
+from fastapi.responses import HTMLResponse, FileResponse
 from pydantic import BaseModel
 import sqlite3
 import uvicorn
@@ -35,9 +37,10 @@ class ComparisonCreate(BaseModel):
     tv_id: int
 
 
-@app.get("/")
-def root():
-    return {"message": "ЭкранПро API работает", "docs": "/docs"}
+@app.get("/", response_class=HTMLResponse)
+async def read_index():
+    index_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "index.html")
+    return FileResponse(index_path)
 
 
 @app.get("/api/tvs")
@@ -128,5 +131,5 @@ def get_user_comparisons(user_id: int):
     return [dict(row) for row in rows]
 
 
-# Монтирование статики — ВАЖНО: монтируем в /static, а не в /
-app.mount("/static", StaticFiles(directory=".", html=True), name="static")
+STATIC_DIR = os.path.dirname(os.path.dirname(__file__))
+app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")
