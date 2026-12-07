@@ -53,28 +53,48 @@ DB Browser for SQLite (управление БД)
 
 📁 Структура проекта
 TvStore/
-
 ├── backend/
+
 │ ├── main.py # Серверное приложение (FastAPI)
+
 │ ├── database.py # Работа с базой данных
+
 │ └── tvstore.db # База данных SQLite
+
 ├── css/
+
 │ └── style.css # Единый файл стилей
+
 ├── js/
+
 │ └── script.js # Клиентская логика
+
 ├── images/ # Изображения телевизоров (15 файлов .webp)
+
 ├── index.html # Главная страница
+
 ├── catalog.html # Каталог с фильтрами
+
 ├── item.html # Страница товара
+
 ├── comparison.html # Сравнение товаров
+
 ├── contacts.html # Форма обратной связи
+
 ├── login.html # Вход
+
 ├── register.html # Регистрация
+
 ├── Dockerfile # Конфигурация Docker-контейнера
+
 ├── requirements.txt # Зависимости Python
+
 ├── .env # Переменные окружения (не в репозитории)
+
 ├── .gitignore # Исключения для Git
+
 └── README.md # Этот файл 
+
 ---
 
 🚀 Установка и запуск
