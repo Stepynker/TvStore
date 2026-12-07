@@ -1,9 +1,6 @@
-.vs/
 __pycache__/
-*.sqlite
-*.db
-.env
-ProjectSettings.json
-slnx.sqlite
-VSWorkspaceState.json
 *.pyc
+.env
+tvstore.db
+.vs/
+.DS_Store

@@ -111,17 +111,31 @@ h2 {
     margin-top: auto;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 12px;
     padding-top: 12px;
+    width: 100%;
 }
 
     .card-actions .btn {
         width: 100%;
-        margin-top: 0;
+        margin-top: 0 !important;
         text-align: center;
         display: block;
+        box-sizing: border-box;
+        padding: 10px 16px;
     }
-
+/* ===== СЕТКА КАТАЛОГА ===== */
+#tv-list,
+.tv-list,
+.grid,
+.catalog-grid,
+#catalog-list,
+.catalog-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 24px;
+    padding: 20px 0;
+}
 /* ===== КАРТОЧКА ТОВАРА ===== */
 .card {
     background: white;
@@ -137,7 +151,7 @@ h2 {
     .card img {
         width: 100%;
         height: 200px;
-        object-fit: contain;
+        object-fit: cover;
         background: #f4f4f6;
         border-radius: 5px;
         margin-bottom: 10px;
@@ -154,19 +168,6 @@ h2 {
         margin-bottom: 15px;
     }
 
-    /* Кнопки прижаты к низу карточки */
-    .card .btn,
-    .card a.btn,
-    .card button {
-        margin-top: auto;
-        width: 100%;
-        text-align: center;
-    }
-
-        .card .btn + .btn,
-        .card a.btn + button {
-            margin-top: 8px;
-        }
 
 /* ===== ФИЛЬТРЫ ===== */
 .filters {

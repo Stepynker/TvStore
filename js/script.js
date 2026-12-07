@@ -7,7 +7,9 @@ async function loadCatalog() {
     if (!tvListContainer) return;
 
     tvListContainer.innerHTML = '<p>Загрузка каталога...</p>';
-
+    tvListContainer.style.display = 'grid';
+    tvListContainer.style.gridTemplateColumns = 'repeat(auto-fill, minmax(260px, 1fr))';
+    tvListContainer.style.gap = '24px';
     try {
         const response = await fetch(`${API_URL}/api/tvs`);
         if (!response.ok) throw new Error('Ошибка загрузки каталога');
@@ -51,8 +53,8 @@ function applyCardStyles() {
         if (img) {
             img.style.width = '100%';
             img.style.height = '200px';
-            img.style.objectFit = 'contain';
-            img.style.background = '#f4f4f6';
+            img.style.objectFit = 'cover';
+            img.style.background = '#ffffff';
             img.style.borderRadius = '5px';
             img.style.marginBottom = '10px';
             img.style.flexShrink = '0';
