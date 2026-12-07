@@ -1,18 +1,15 @@
-# ���������� ������ ����� Python
 FROM python:3.11-slim
 
-# ������� ���������� ������ ����������
 WORKDIR /app
 
-# �������� ���� ������������ � ������������� ��
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt -i https://mirrors.yandex.ru/pypi/simple --trusted-host mirrors.yandex.ru
+ENV PIP_DEFAULT_TIMEOUT=120
+ENV PIP_RETRIES=10
 
-# �������� ���� ������ � ���������
+COPY requirements.txt .
+RUN pip install --no-cache-dir --timeout 120 --retries 10 -r requirements.txt
+
 COPY . .
 
-# ��������� ���� ��� FastAPI
 EXPOSE 8000
 
-# ��������� ������ (���������� � main.py ����� ����� backend)
 CMD ["python", "-m", "uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000"]
