@@ -53,6 +53,7 @@ DB Browser for SQLite (управление БД)
 
 📁 Структура проекта
 TvStore/
+
 ├── backend/
 
 │ ├── main.py # Серверное приложение (FastAPI)
