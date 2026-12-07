@@ -120,3 +120,12 @@ Runtime: Docker, тариф: Free
 Dockhost автоматически выпустил SSL-сертификат
 Адрес приложения: 
 https://uc8t-5re5-2v5i.gw-1a.dockhost.net/index.html 
+
+. Клонируйте репозиторий:
+   
+   git clone https://github.com/Stepynker/TvStore
+   cd tvstore 
+
+Установите зависимости:    pip install -r requirements.txt
+Запустите сервер:    python -m uvicorn backend.main:app --reload
+Откройте браузер и перейдите по адресу: http://127.0.0.1:8000/index.html
