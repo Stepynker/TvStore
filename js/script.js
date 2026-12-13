@@ -145,19 +145,19 @@ async function loadCurrencyRates() {
     const priceElement = document.getElementById('tv-price');
     const ratesElement = document.getElementById('currency-rates');
     if (!priceElement || !ratesElement) return;
-
+    
     const rubPrice = parseFloat(priceElement.textContent.replace(/[^\d]/g, ''));
     if (isNaN(rubPrice)) return;
-
+    
     ratesElement.innerHTML = '<p>Загрузка курсов...</p>';
-
+    
     try {
         const resp = await fetch('/api/exchange-rate');
         if (!resp.ok) throw new Error('Ошибка');
         const data = await resp.json();
-
+        
         ratesElement.innerHTML = `
-            <p><strong>Курс ЦБ РФ:</strong> 1 USD = ${data.usd.toFixed(2)} ₽, 1 EUR = ${data.eur.toFixed(2)} ₽</p>
+            <p><strong>Курс ЦБ РФ:</strong> 1 USD = ${data.usd.toFixed(2)} ?, 1 EUR = ${data.eur.toFixed(2)} ?</p>
             <p>Цена в долларах: <strong>$${(rubPrice / data.usd).toFixed(2)}</strong></p>
             <p>Цена в евро: <strong>€${(rubPrice / data.eur).toFixed(2)}</strong></p>
         `;
@@ -165,6 +165,7 @@ async function loadCurrencyRates() {
         ratesElement.innerHTML = '<p class="error">Не удалось загрузить курс валют</p>';
     }
 }
+
 
 /* ===== 5. ПОДБОР ПО ПЛОЩАДИ ===== */
 function selectTVByRoom() {

@@ -189,15 +189,16 @@ def get_user_comparisons(user_id: int):
 
 @app.post("/api/comparisons")
 def add_to_comparison(comp: ComparisonCreate):
-    """Старый формат: user_id в теле. UNIQUE ловит дубли."""
+    """Старый формат: user_id в теле."""
     conn = get_db_connection()
     cursor = conn.cursor()
-
+    
+    # Проверка лимита 3
     cursor.execute("SELECT COUNT(*) FROM comparisons WHERE user_id = ?", (comp.user_id,))
     if cursor.fetchone()[0] >= 3:
         conn.close()
         raise HTTPException(status_code=400, detail="Можно сравнить не более 3 товаров")
-
+    
     try:
         cursor.execute(
             "INSERT INTO comparisons (user_id, tv_id) VALUES (?, ?)",
@@ -218,19 +219,6 @@ def remove_from_comparison(user_id: int, tv_id: int):
     cursor.execute(
         "DELETE FROM comparisons WHERE user_id = ? AND tv_id = ?",
         (user_id, tv_id),
-    )
-    conn.commit()
-    conn.close()
-    return {"message": "Телевизор удалён из сравнения"}
-@app.delete("/api/comparisons/{tv_id}")
-def remove_from_comparison(tv_id: int, request: Request):
-    """'Добавить 1': удаление из сравнения на сервере."""
-    user = get_current_user(request)
-    conn = get_db_connection()
-    cursor = conn.cursor()
-    cursor.execute(
-        "DELETE FROM comparisons WHERE user_id = ? AND tv_id = ?",
-        (user["id"], tv_id),
     )
     conn.commit()
     conn.close()
