@@ -1,12 +1,15 @@
 ﻿import sqlite3
 import bcrypt
+import os
 
-DB_NAME = "tvstore.db"
+# Абсолютный путь к БД — всегда в папке backend
+DB_NAME = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tvstore.db")
 
 
 def get_db_connection():
     conn = sqlite3.connect(DB_NAME)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")  # пункт 3
     return conn
 
 
@@ -29,7 +32,8 @@ def init_db():
         CREATE TABLE IF NOT EXISTS users (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             username TEXT UNIQUE NOT NULL,
-            password_hash TEXT NOT NULL
+            password_hash TEXT NOT NULL,
+            password_version INTEGER DEFAULT 1
         )
     ''')
 
@@ -45,12 +49,37 @@ def init_db():
         )
     ''')
 
+    # ПУНКТ 3: UNIQUE(user_id, tv_id) — защита от дублей
     cursor.execute('''
         CREATE TABLE IF NOT EXISTS comparisons (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL,
             tv_id INTEGER NOT NULL,
             FOREIGN KEY (user_id) REFERENCES users (id),
+            FOREIGN KEY (tv_id) REFERENCES tvs (id),
+            UNIQUE(user_id, tv_id)
+        )
+    ''')
+
+    # ПУНКТ "Добавить 2": таблица заявок с контактов
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS contacts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            email TEXT NOT NULL,
+            message TEXT NOT NULL,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        )
+    ''')
+
+    # ПУНКТ "Добавить 6": таблица заказов
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS orders (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER,
+            tv_id INTEGER NOT NULL,
+            price_at_order INTEGER NOT NULL,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (tv_id) REFERENCES tvs (id)
         )
     ''')
@@ -73,7 +102,7 @@ def init_db():
             ('Xiaomi TV A2 43"', 30000, "43", "12-15 м²", "Бюджетный смарт-телевизор.", "/images/tv13.webp"),
             ('Haier 50" 4K', 40000, "50", "18-22 м²", "Надёжный бренд с хорошей гарантией.", "/images/tv14.webp"),
             ('Kivi 43" Android TV', 27000, "43", "12-15 м²", "Чистый Android TV без рекламы.", "/images/tv15.webp"),
-]
+        ]
         cursor.executemany('''
             INSERT INTO tvs (title, price, diagonal, area, description, image_url)
             VALUES (?, ?, ?, ?, ?, ?)

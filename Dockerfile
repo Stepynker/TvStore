@@ -1,15 +1,18 @@
+# Используем легкий образ Python
 FROM python:3.11-slim
 
+# Рабочая директория внутри контейнера
 WORKDIR /app
 
-ENV PIP_DEFAULT_TIMEOUT=120
-ENV PIP_RETRIES=10
-
+# Копируем файл зависимостей и устанавливаем их
 COPY requirements.txt .
-RUN pip install --no-cache-dir --timeout 120 --retries 10 -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
 
+# Копируем весь проект в контейнер
 COPY . .
 
+# Открываем порт для FastAPI
 EXPOSE 8000
 
+# Запускаем сервер (обращаемся к main.py через папку backend)
 CMD ["python", "-m", "uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000"]

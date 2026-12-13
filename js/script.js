@@ -14,21 +14,44 @@ async function loadCatalog() {
         const response = await fetch(`${API_URL}/api/tvs`);
         if (!response.ok) throw new Error('Ошибка загрузки каталога');
 
-        const tvs = await response.json();
+        const data = await response.json();
+        const tvs = Array.isArray(data) ? data : data.tvs;
         tvListContainer.innerHTML = '';
 
         tvs.forEach(tv => {
             const card = document.createElement('article');
             card.className = 'card';
-            card.innerHTML = `
-                <img src="${tv.image_url}" alt="${tv.title}">
-                <h3>${tv.title}</h3>
-                <p>${tv.price.toLocaleString()} ₽ · Для комнаты ${tv.area}</p>
-                <div class="card-actions">
-                    <a href="item.html?id=${tv.id}" class="btn">Подробнее</a>
-                    <button class="btn add-to-compare">Добавить к сравнению</button>
-                </div>
-            `;
+
+            const img = document.createElement('img');
+            img.src = tv.image_url;
+            img.alt = tv.title;
+
+            const h3 = document.createElement('h3');
+            h3.textContent = tv.title;  // безопасно!
+
+            const p = document.createElement('p');
+            p.textContent = `${tv.price.toLocaleString()} ₽ · Для комнаты ${tv.area}`;
+
+            const actions = document.createElement('div');
+            actions.className = 'card-actions';
+
+            const link = document.createElement('a');
+            link.href = `item.html?id=${tv.id}`;
+            link.className = 'btn';
+            link.textContent = 'Подробнее';
+
+            const btn = document.createElement('button');
+            btn.className = 'btn add-to-compare';
+            btn.textContent = 'Добавить к сравнению';
+            btn.dataset.tvId = tv.id;
+            btn.addEventListener('click', () => addToCompare(tv.id));
+
+            actions.appendChild(link);
+            actions.appendChild(btn);
+            card.appendChild(img);
+            card.appendChild(h3);
+            card.appendChild(p);
+            card.appendChild(actions);
             tvListContainer.appendChild(card);
         });
 
@@ -82,12 +105,18 @@ async function loadTVById() {
     if (!titleElement) return;
 
     const urlParams = new URLSearchParams(window.location.search);
-    const tvId = urlParams.get('id') || 8;
+    const tvId = urlParams.get('id');
+
+    if (!tvId) {
+        document.getElementById('tv-title').textContent = 'Телевизор не выбран';
+        document.getElementById('tv-price').textContent = '';
+        document.getElementById('tv-description').textContent = 'Укажите ID товара в адресе: item.html?id=...';
+        return;
+    }
 
     try {
-        const response = await fetch(`${API_URL}/api/tvs/${tvId}`);
+        const response = await fetch(`/api/tvs/${tvId}`);
         if (!response.ok) throw new Error('Телевизор не найден');
-
         const tv = await response.json();
 
         document.getElementById('tv-title').textContent = tv.title;
@@ -107,12 +136,12 @@ async function loadTVById() {
         setupComparison();
     } catch (error) {
         document.getElementById('tv-title').textContent = 'Телевизор не найден';
-        console.error('Ошибка загрузки товара:', error);
+        document.getElementById('tv-price').textContent = '';
+        document.getElementById('tv-description').textContent = 'Проверьте правильность ID товара.';
     }
 }
-
 /* ===== 4. КУРСЫ ВАЛЮТ ===== */
-function loadCurrencyRates() {
+async function loadCurrencyRates() {
     const priceElement = document.getElementById('tv-price');
     const ratesElement = document.getElementById('currency-rates');
     if (!priceElement || !ratesElement) return;
@@ -120,13 +149,21 @@ function loadCurrencyRates() {
     const rubPrice = parseFloat(priceElement.textContent.replace(/[^\d]/g, ''));
     if (isNaN(rubPrice)) return;
 
-    const usdRate = 80.54;
-    const eurRate = 90.24;
+    ratesElement.innerHTML = '<p>Загрузка курсов...</p>';
 
-    ratesElement.innerHTML =
-        '<p><strong>Курс ЦБ РФ:</strong> 1 USD = ' + usdRate + ' ₽, 1 EUR = ' + eurRate + ' ₽</p>' +
-        '<p>Цена в долларах: <strong>$' + (rubPrice / usdRate).toFixed(2) + '</strong></p>' +
-        '<p>Цена в евро: <strong>€' + (rubPrice / eurRate).toFixed(2) + '</strong></p>';
+    try {
+        const resp = await fetch('/api/exchange-rate');
+        if (!resp.ok) throw new Error('Ошибка');
+        const data = await resp.json();
+
+        ratesElement.innerHTML = `
+            <p><strong>Курс ЦБ РФ:</strong> 1 USD = ${data.usd.toFixed(2)} ₽, 1 EUR = ${data.eur.toFixed(2)} ₽</p>
+            <p>Цена в долларах: <strong>$${(rubPrice / data.usd).toFixed(2)}</strong></p>
+            <p>Цена в евро: <strong>€${(rubPrice / data.eur).toFixed(2)}</strong></p>
+        `;
+    } catch (e) {
+        ratesElement.innerHTML = '<p class="error">Не удалось загрузить курс валют</p>';
+    }
 }
 
 /* ===== 5. ПОДБОР ПО ПЛОЩАДИ ===== */
@@ -144,18 +181,18 @@ function selectTVByRoom() {
             return;
         }
 
-        let diagonal, recommendation;
-        if (area <= 10) { diagonal = '32 дюйма'; recommendation = 'Для маленькой комнаты или кухни.'; }
-        else if (area <= 15) { diagonal = '40–43 дюйма'; recommendation = 'Оптимально для спальни.'; }
-        else if (area <= 22) { diagonal = '50–55 дюймов'; recommendation = 'Для стандартной гостиной.'; }
-        else if (area <= 30) { diagonal = '58–65 дюймов'; recommendation = 'Для просторной гостиной.'; }
-        else { diagonal = '65+ дюймов'; recommendation = 'Для очень большой комнаты.'; }
+        let diagonal;
+        if (area <= 10) diagonal = '32';
+        else if (area <= 15) diagonal = '43';
+        else if (area <= 22) diagonal = '50';
+        else if (area <= 30) diagonal = '55';
+        else diagonal = '65';
 
+        // Передаём диагональ в каталог через query
         resultDiv.innerHTML = `
             <div class="result-box">
-                <h3>Рекомендуемая диагональ: ${diagonal}</h3>
-                <p>${recommendation}</p>
-                <a href="catalog.html" class="btn">Посмотреть модели</a>
+                <h3>Рекомендуемая диагональ: ${diagonal} дюймов</h3>
+                <a href="catalog.html?diag=${diagonal}" class="btn">Посмотреть модели</a>
             </div>`;
     });
 }
@@ -165,7 +202,7 @@ function validateContactForm() {
     const form = document.getElementById('contact-form');
     if (!form) return;
 
-    form.addEventListener('submit', function (event) {
+    form.addEventListener('submit', async function (event) {
         event.preventDefault();
         let isValid = true;
         document.querySelectorAll('.field-error').forEach(el => el.remove());
@@ -189,8 +226,22 @@ function validateContactForm() {
         }
 
         if (isValid) {
-            document.getElementById('form-result').innerHTML = '<p class="success">Спасибо! Сообщение отправлено.</p>';
-            form.reset();
+            try {
+                const resp = await fetch('/api/contacts', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        name: nameInput.value.trim(),
+                        email: emailInput.value.trim(),
+                        message: messageInput.value.trim()
+                    })
+                });
+                if (!resp.ok) throw new Error('Ошибка отправки');
+                document.getElementById('form-result').innerHTML = '<p class="success">Спасибо! Сообщение отправлено.</p>';
+                form.reset();
+            } catch (e) {
+                document.getElementById('form-result').innerHTML = '<p class="error">Ошибка отправки. Попробуйте позже.</p>';
+            }
         }
     });
 }
@@ -211,27 +262,69 @@ function setupCatalogFilter() {
     const diagSelect = document.getElementById('filter-diag');
     const priceInput = document.getElementById('filter-price');
 
-    function applyFilter() {
-        const selectedDiag = diagSelect.value;
-        const maxPrice = parseFloat(priceInput.value) || Infinity;
+    async function applyFilter() {
+        const diag = diagSelect.value;
+        const maxPrice = priceInput.value ? parseInt(priceInput.value) : null;
 
-        document.querySelectorAll('.card').forEach(card => {
-            const title = card.querySelector('h3').textContent;
-            const priceText = card.querySelector('p').textContent;
-            const priceMatch = priceText.match(/[\d\s]+/);
-            const price = priceMatch ? parseFloat(priceMatch[0].replace(/\s/g, '')) : 0;
+        // Обновляем URL (пункт "Добавить 3")
+        const params = new URLSearchParams();
+        if (diag && diag !== 'any') params.set('diag', diag);
+        if (maxPrice) params.set('max_price', maxPrice);
+        const qs = params.toString();
+        history.replaceState(null, '', 'catalog.html' + (qs ? '?' + qs : ''));
 
-            const diagOk = selectedDiag === 'any' || title.includes(selectedDiag);
-            card.style.display = (diagOk && price <= maxPrice) ? '' : 'none';
-        });
+        // Запрашиваем с сервера
+        const url = `/api/tvs?${qs}`;
+        try {
+            const resp = await fetch(url);
+            const data = await resp.json();
+            renderCatalog(data.tvs);
+        } catch (e) {
+            console.error(e);
+        }
     }
 
     diagSelect.addEventListener('change', applyFilter);
     priceInput.addEventListener('input', applyFilter);
-    filterForm.addEventListener('submit', function (e) {
-        e.preventDefault();
-        applyFilter();
+    filterForm.addEventListener('submit', (e) => { e.preventDefault(); applyFilter(); });
+
+    // Читаем параметры из URL при загрузке
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('diag')) diagSelect.value = urlParams.get('diag');
+    if (urlParams.get('max_price')) priceInput.value = urlParams.get('max_price');
+    if (urlParams.toString()) applyFilter();
+}
+
+function renderCatalog(tvs) {
+    const tvListContainer = document.getElementById('tv-list');
+    if (!tvListContainer) return;
+
+    tvListContainer.innerHTML = '';
+    tvListContainer.style.display = 'grid';
+    tvListContainer.style.gridTemplateColumns = 'repeat(auto-fill, minmax(260px, 1fr))';
+    tvListContainer.style.gap = '24px';
+
+    tvs.forEach(tv => {
+        const card = document.createElement('article');
+        card.className = 'card';
+        card.innerHTML = `
+            <img src="${tv.image_url}" alt="">
+            <h3></h3>
+            <p></p>
+            <div class="card-actions">
+                <a href="item.html?id=${tv.id}" class="btn">Подробнее</a>
+                <button class="btn add-to-compare" data-tv-id="${tv.id}">Добавить к сравнению</button>
+            </div>
+        `;
+        // Безопасная вставка текста (пункт 6)
+        card.querySelector('h3').textContent = tv.title;
+        card.querySelector('p').textContent = `${tv.price.toLocaleString()} ₽ · Для комнаты ${tv.area}`;
+        card.querySelector('img').alt = tv.title;
+        tvListContainer.appendChild(card);
     });
+
+    applyCardStyles();
+    setupComparison();
 }
 
 /* ===== 8. СРАВНЕНИЕ ===== */
@@ -421,20 +514,32 @@ function updateHeaderAuth() {
     }
 
     if (username) {
-        authLi.innerHTML = `
-            <div class="profile-badge">
-                <span class="profile-name">👤 ${username}</span>
-                <a href="#" id="logout-btn" class="logout-link">Выйти</a>
-            </div>`;
+        authLi.innerHTML = '';
+        const badge = document.createElement('div');
+        badge.className = 'profile-badge';
 
-        document.getElementById('logout-btn').addEventListener('click', (e) => {
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'profile-name';
+        nameSpan.textContent = `👤 ${username}`;  // безопасно!
+
+        const logoutLink = document.createElement('a');
+        logoutLink.href = '#';
+        logoutLink.className = 'logout-link';
+        logoutLink.textContent = 'Выйти';
+        logoutLink.addEventListener('click', (e) => {
             e.preventDefault();
-            localStorage.removeItem('username');
-            localStorage.removeItem('userId');
-            window.location.reload();
+            fetch('/api/logout', { method: 'POST' }).finally(() => {
+                localStorage.removeItem('username');
+                localStorage.removeItem('userId');
+                window.location.reload();
+            });
         });
+
+        badge.appendChild(nameSpan);
+        badge.appendChild(logoutLink);
+        authLi.appendChild(badge);
     } else {
-        authLi.innerHTML = `<a href="login.html">Войти</a>`;
+        authLi.innerHTML = '<a href="login.html">Войти</a>';
     }
 }
 
@@ -456,3 +561,30 @@ document.addEventListener('DOMContentLoaded', function () {
 
     setTimeout(applyCardStyles, 100);
 });
+function filterTvs(tvs, filters) {
+    return tvs.filter(tv => {
+        const diagOk = !filters.diagonal || filters.diagonal === 'any' || tv.diagonal === filters.diagonal;
+        const priceOk = filters.maxPrice == null || isNaN(filters.maxPrice) || tv.price <= filters.maxPrice;
+        return diagOk && priceOk;
+    });
+}
+function mergeComparisons(localIds, serverIds, limit = 3) {
+    // Убираем дубли и неположительные
+    const cleanServer = [...new Set(serverIds)].filter(id => id > 0);
+    const cleanLocal = [...new Set(localIds)].filter(id => id > 0);
+
+    // Начинаем с серверных
+    const result = [...cleanServer];
+    const toUpload = [];
+
+    // Добавляем локальные, которых нет на сервере
+    for (const id of cleanLocal) {
+        if (result.length >= limit) break;
+        if (!result.includes(id)) {
+            result.push(id);
+            toUpload.push(id);
+        }
+    }
+
+    return { ids: result, toUpload };
+}
