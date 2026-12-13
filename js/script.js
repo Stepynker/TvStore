@@ -344,11 +344,17 @@ function setupComparison() {
     document.querySelectorAll('.add-to-compare').forEach(btn => {
         if (!btn.dataset.bound) {
             btn.dataset.bound = 'true';
-            btn.addEventListener('click', function () {
-                const title = getCardTitle(this);
-                if (!title) return;
+            btn.addEventListener('click', async function () {
+                const tvId = parseInt(this.dataset.tvId);
+                if (!tvId) return;
 
-                if (comparisonList.includes(title)) {
+                const userId = parseInt(localStorage.getItem('userId'));
+                if (!userId) {
+                    alert('Войдите в систему, чтобы добавлять в сравнение');
+                    return;
+                }
+
+                if (comparisonList.includes(tvId)) {
                     alert('Этот товар уже добавлен к сравнению!');
                     return;
                 }
@@ -357,17 +363,32 @@ function setupComparison() {
                     return;
                 }
 
-                comparisonList.push(title);
-                localStorage.setItem('comparison', JSON.stringify(comparisonList));
-                updateComparisonCounter();
-                this.textContent = '✓ Добавлено';
-                this.disabled = true;
+                try {
+                    const resp = await fetch('/api/comparisons', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ user_id: userId, tv_id: tvId })
+                    });
+                    
+                    if (!resp.ok) {
+                        const data = await resp.json();
+                        throw new Error(data.detail || 'Ошибка');
+                    }
+
+                    comparisonList.push(tvId);
+                    localStorage.setItem('comparison', JSON.stringify(comparisonList));
+                    updateComparisonCounter();
+                    this.textContent = '? Добавлено';
+                    this.disabled = true;
+                } catch (e) {
+                    alert(e.message);
+                }
             });
         }
 
-        const title = getCardTitle(btn);
-        if (comparisonList.includes(title)) {
-            btn.textContent = '✓ Добавлено';
+        const tvId = parseInt(btn.dataset.tvId);
+        if (comparisonList.includes(tvId)) {
+            btn.textContent = '? Добавлено';
             btn.disabled = true;
         }
     });
@@ -377,9 +398,16 @@ function setupComparison() {
     }
 }
 
+
 function renderComparisonPage() {
     const container = document.getElementById('compare-list');
     if (!container) return;
+
+    const userId = parseInt(localStorage.getItem('userId'));
+    if (!userId) {
+        container.innerHTML = '<p>Войдите в систему, чтобы видеть список сравнения.</p>';
+        return;
+    }
 
     const localList = JSON.parse(localStorage.getItem('comparison')) || [];
     if (localList.length === 0) {
@@ -387,14 +415,13 @@ function renderComparisonPage() {
         return;
     }
 
-    fetch(`${API_URL}/api/tvs`)
+    fetch(`/api/comparisons/${userId}`)
         .then(r => {
             if (!r.ok) throw new Error('Сервер недоступен');
             return r.json();
         })
-        .then(allTvs => {
-            const tvs = allTvs.filter(tv => localList.includes(tv.title));
-            buildComparisonTable(tvs, container);
+        .then(tvs => {
+            buildComparisonTable(tvs, container, userId);
         })
         .catch(err => {
             container.innerHTML = '<p class="error">Не удалось загрузить данные для сравнения. Проверьте сервер.</p>';
@@ -402,7 +429,7 @@ function renderComparisonPage() {
         });
 }
 
-function buildComparisonTable(tvs, container) {
+function buildComparisonTable(tvs, container, userId) {
     if (tvs.length === 0) {
         container.innerHTML = '<p>Список сравнения пуст. <a href="catalog.html">Добавьте товары из каталога</a>.</p>';
         return;
@@ -411,14 +438,14 @@ function buildComparisonTable(tvs, container) {
     let html = '<h3>Выбранные товары:</h3><table class="comparison-table"><thead><tr><th>Характеристика</th>';
     tvs.forEach(tv => {
         const safeTitle = tv.title.replace(/"/g, '&quot;');
-        html += `<th>${tv.title} <button class="remove-from-compare" data-title="${safeTitle}" title="Удалить из сравнения">×</button></th>`;
+        html += `<th>${tv.title} <button class="remove-from-compare" data-tv-id="${tv.id}" data-user-id="${userId}" title="Удалить из сравнения">*</button></th>`;
     });
     html += '</tr></thead><tbody>';
 
     const rows = [
         { label: 'Диагональ', key: 'diagonal' },
         { label: 'Площадь комнаты', key: 'area' },
-        { label: 'Цена', key: 'price', format: v => `${v.toLocaleString()} ₽` }
+        { label: 'Цена', key: 'price', format: v => `${v.toLocaleString()} ?` }
     ];
 
     rows.forEach(row => {
@@ -434,18 +461,29 @@ function buildComparisonTable(tvs, container) {
     container.innerHTML = html;
 
     container.querySelectorAll('.remove-from-compare').forEach(btn => {
-        btn.addEventListener('click', function () {
-            removeFromComparison(this.dataset.title);
+        btn.addEventListener('click', async function () {
+            const tvId = parseInt(this.dataset.tvId);
+            const userId = parseInt(this.dataset.userId);
+            await removeFromComparison(userId, tvId);
         });
     });
 }
 
-function removeFromComparison(title) {
-    let list = JSON.parse(localStorage.getItem('comparison')) || [];
-    list = list.filter(t => t !== title);
-    localStorage.setItem('comparison', JSON.stringify(list));
-    updateComparisonCounter();
-    renderComparisonPage();
+async function removeFromComparison(userId, tvId) {
+    try {
+        const resp = await fetch(`/api/comparisons/${userId}/${tvId}`, {
+            method: 'DELETE'
+        });
+        if (!resp.ok) throw new Error('Ошибка удаления');
+        
+        let list = JSON.parse(localStorage.getItem('comparison')) || [];
+        list = list.filter(id => id !== tvId);
+        localStorage.setItem('comparison', JSON.stringify(list));
+        updateComparisonCounter();
+        renderComparisonPage();
+    } catch (e) {
+        alert(e.message);
+    }
 }
 
 function updateComparisonCounter() {

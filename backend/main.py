@@ -170,10 +170,9 @@ def logout_user(request: Request):
     return {"message": "Выход выполнен"}
 
 # ===== СРАВНЕНИЕ (защищённые эндпоинты) =====
-@app.get("/api/comparisons")
-def get_user_comparisons(request: Request):
-    """ПУНКТ 1: берём user_id из сессии, а не из тела."""
-    user = get_current_user(request)
+@app.get("/api/comparisons/{user_id}")
+def get_user_comparisons(user_id: int):
+    """Старый формат: user_id в URL."""
     conn = get_db_connection()
     cursor = conn.cursor()
     cursor.execute(
@@ -182,29 +181,27 @@ def get_user_comparisons(request: Request):
         INNER JOIN comparisons ON tvs.id = comparisons.tv_id
         WHERE comparisons.user_id = ?
         """,
-        (user["id"],),
+        (user_id,),
     )
     rows = cursor.fetchall()
     conn.close()
     return [dict(row) for row in rows]
 
 @app.post("/api/comparisons")
-def add_to_comparison(comp: ComparisonCreate, request: Request):
-    """ПУНКТ 2: user_id из сессии. ПУНКТ 3: UNIQUE ловит дубли."""
-    user = get_current_user(request)
-    
-    # Проверка лимита 3
+def add_to_comparison(comp: ComparisonCreate):
+    """Старый формат: user_id в теле. UNIQUE ловит дубли."""
     conn = get_db_connection()
     cursor = conn.cursor()
-    cursor.execute("SELECT COUNT(*) FROM comparisons WHERE user_id = ?", (user["id"],))
+
+    cursor.execute("SELECT COUNT(*) FROM comparisons WHERE user_id = ?", (comp.user_id,))
     if cursor.fetchone()[0] >= 3:
         conn.close()
         raise HTTPException(status_code=400, detail="Можно сравнить не более 3 товаров")
-    
+
     try:
         cursor.execute(
             "INSERT INTO comparisons (user_id, tv_id) VALUES (?, ?)",
-            (user["id"], comp.tv_id),
+            (comp.user_id, comp.tv_id),
         )
         conn.commit()
         conn.close()
@@ -213,6 +210,18 @@ def add_to_comparison(comp: ComparisonCreate, request: Request):
         conn.close()
         raise HTTPException(status_code=400, detail="Такой телевизор уже добавлен к сравнению")
 
+@app.delete("/api/comparisons/{user_id}/{tv_id}")
+def remove_from_comparison(user_id: int, tv_id: int):
+    """Удаление из сравнения."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        "DELETE FROM comparisons WHERE user_id = ? AND tv_id = ?",
+        (user_id, tv_id),
+    )
+    conn.commit()
+    conn.close()
+    return {"message": "Телевизор удалён из сравнения"}
 @app.delete("/api/comparisons/{tv_id}")
 def remove_from_comparison(tv_id: int, request: Request):
     """'Добавить 1': удаление из сравнения на сервере."""
