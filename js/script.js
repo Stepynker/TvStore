@@ -627,3 +627,33 @@ function mergeComparisons(localIds, serverIds, limit = 3) {
 
     return { ids: result, toUpload };
 }
+window.addToCompare = async function(tvId) {
+    const userId = parseInt(localStorage.getItem('userId'));
+    if (!userId) {
+        alert('Войдите в систему, чтобы добавлять в сравнение');
+        return;
+    }
+    
+    try {
+        const resp = await fetch('/api/comparisons', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ user_id: userId, tv_id: tvId })
+        });
+        
+        if (!resp.ok) {
+            const data = await resp.json();
+            throw new Error(data.detail || 'Ошибка');
+        }
+        
+        let list = JSON.parse(localStorage.getItem('comparison')) || [];
+        if (!list.includes(tvId)) {
+            list.push(tvId);
+            localStorage.setItem('comparison', JSON.stringify(list));
+        }
+        updateComparisonCounter();
+        alert('Телевизор добавлен к сравнению');
+    } catch (e) {
+        alert(e.message);
+    }
+};
